@@ -13,7 +13,7 @@ export function renderProgressChart({ shell, svg, tooltip, titleEl, countEl, exI
   const sessions = exItem.sessions;
   const firstM = resolveMetric(sessions[0], selectedMetric, exItem.isBodyweight);
 
-  titleEl.textContent = `${exItem.name} — ${firstM.label}`;
+  titleEl.textContent = `${exItem.name} - ${firstM.label}`;
   countEl.textContent = `${sessions.length} ${pluralSesja(sessions.length)}`;
 
   tooltip.classList.remove('visible');

@@ -53,7 +53,7 @@ function persistState() {
   if (!res.ok) {
     console.error('Failed to save to localStorage:', res.error);
     if (res.quotaExceeded) {
-      showToast('Pamięć localStorage jest pełna — pobierz kopię zapasową (.json) i usuń starsze dane.', 'error');
+      showToast('Pamięć localStorage jest pełna - pobierz kopię zapasową (.json) i usuń starsze dane.', 'error');
     } else {
       showToast('Uwaga: przeglądarka zablokowała localStorage. Zapisuj kopie .json.', 'error');
     }
@@ -69,7 +69,7 @@ function updateSaveIndicator() {
     : 'Zapis lokalny (offline)';
 }
 
-function renderDeltaBadge(pct, emptyLabel = '—') {
+function renderDeltaBadge(pct, emptyLabel = '-') {
   if (pct === null || pct === undefined) {
     return `<span class="badge badge-neutral">${escapeHtml(emptyLabel)}</span>`;
   }
@@ -726,7 +726,7 @@ function applyCsvImport(mode) {
     persistState();
     renderAll();
     closeModal('csvModal');
-    showToast(`Zastąpiono historię — zaimportowano ${unique.length} treningów z Hevy.`, 'success');
+    showToast(`Zastąpiono historię - zaimportowano ${unique.length} treningów z Hevy.`, 'success');
   } else {
     const existingKeys = new Set(state.workouts.map(dedupKey));
     let added = 0;
@@ -747,7 +747,7 @@ function applyCsvImport(mode) {
     if (added > 0) {
       showToast(`Dodano ${added} nowych treningów (pominięto ${skipped} duplikatów).`, 'success');
     } else {
-      showToast(`Brak nowych treningów — wszystkie (${skipped}) są już w dzienniku.`, 'info');
+      showToast(`Brak nowych treningów - wszystkie (${skipped}) są już w dzienniku.`, 'info');
     }
   }
 

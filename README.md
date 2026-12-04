@@ -17,13 +17,13 @@ A lightweight, offline-first web app for logging strength and calisthenics worko
 
 ## Features
 
-- **Progression tracking** — per-exercise view with Epley e1RM, max weight, session volume, max reps, personal records, and session-by-session history.
-- **Weekly summary** — current week vs. previous week workout count, volume delta, and active weekly streak.
-- **Hevy CSV import** — merge new workouts (with deduplication) or replace the full history from standard Hevy exports.
-- **JSON paste (Sync AI)** — paste one or more workouts as JSON directly into the journal.
-- **Workout editor & undo** — edit titles, dates, times, notes, weights, reps, and warmup sets (`R`), with 5-second undo toasts when deleting workouts, checkpoints, or skill categories.
-- **Calisthenics skill checkpoints** — track multi-step skills (Handstand, Planche, Front Lever, Strength) with completion dates and custom categories.
-- **Backup & PWA support** — full `.json` export/import plus installable offline support via Web App Manifest and Service Worker.
+- **Progression tracking:** per-exercise view with Epley e1RM, max weight, session volume, max reps, personal records, and session-by-session history.
+- **Weekly summary:** current week vs. previous week workout count, volume delta, and active weekly streak.
+- **Hevy CSV import:** merge new workouts (with deduplication) or replace the full history from standard Hevy exports.
+- **JSON paste (Sync AI):** paste one or more workouts as JSON directly into the journal.
+- **Workout editor & undo:** edit titles, dates, times, notes, weights, reps, and warmup sets (`R`), with 5-second undo toasts when deleting workouts, checkpoints, or skill categories.
+- **Calisthenics skill checkpoints:** track multi-step skills (Handstand, Planche, Front Lever, Strength) with completion dates and custom categories.
+- **Backup & PWA support:** full `.json` export/import plus installable offline support via Web App Manifest and Service Worker.
 
 ## Implementation notes
 

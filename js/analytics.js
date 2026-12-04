@@ -25,7 +25,7 @@ export function getNowTimeHM(referenceDate = new Date()) {
 }
 
 export function formatDatePL(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const parts = String(iso).split('-');
   if (parts.length !== 3) return iso;
   const m = parseInt(parts[1], 10) - 1;
