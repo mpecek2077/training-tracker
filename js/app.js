@@ -28,7 +28,7 @@ import {
   parseBackupJson,
   parseSyncAiJson,
   saveState
-} from './storage.js';
+} from './storage.js?v=4';
 
 const VALID_TABS = new Set(['pulpit', 'dziennik', 'skille']);
 

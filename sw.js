@@ -1,14 +1,14 @@
-const CACHE_NAME = 'training-tracker-v4';
+const CACHE_NAME = 'training-tracker-v5';
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css',
-  './js/app.js',
+  './css/styles.css?v=4',
+  './js/app.js?v=4',
   './js/analytics.js',
   './js/chart.js',
   './js/demoData.js',
   './js/hevyParser.js',
-  './js/storage.js',
+  './js/storage.js?v=4',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();
@@ -45,6 +45,6 @@ self.addEventListener('fetch', (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
