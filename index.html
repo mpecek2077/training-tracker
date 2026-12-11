@@ -44,9 +44,24 @@
         </button>
       </nav>
 
-      <div class="save-status" title="Wszystkie dane zapisywane są automatycznie w pamięci lokalnej przeglądarki">
-        <span class="status-dot"></span>
-        <span id="saveStatusText">Zapis lokalny (offline)</span>
+      <div class="header-right">
+        <div class="profile-menu" id="profileMenu">
+          <button type="button" class="profile-trigger" id="profileTrigger" aria-expanded="false" aria-haspopup="true" title="Przełącz profil">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span class="profile-name" id="activeProfileName">Mój profil</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="profile-dropdown" id="profileDropdown">
+            <div class="profile-dropdown-head">Profile</div>
+            <div class="profile-list" id="profileList"></div>
+            <button type="button" class="profile-add-btn" id="btnAddProfile">+ Nowy profil</button>
+          </div>
+        </div>
+
+        <div class="save-status" title="Wszystkie dane zapisywane są automatycznie w pamięci lokalnej przeglądarki">
+          <span class="status-dot"></span>
+          <span id="saveStatusText">Zapis lokalny (offline)</span>
+        </div>
       </div>
     </div>
   </header>
@@ -371,6 +386,28 @@
         <button type="button" class="btn btn-secondary" data-close-modal="editModal">Anuluj</button>
         <button type="button" class="btn btn-primary" id="btnSaveEdit">Zapisz zmiany</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Profile modal -->
+  <div id="profileModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box sm">
+      <div class="modal-head">
+        <h3 class="modal-title" id="profileModalTitle">Nowy profil</h3>
+        <button type="button" class="modal-close" data-close-modal="profileModal" aria-label="Zamknij">✕</button>
+      </div>
+      <form id="profileForm">
+        <div class="modal-body">
+          <div>
+            <label for="profileNameInput" style="display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;">Nazwa profilu</label>
+            <input type="text" id="profileNameInput" class="input" maxlength="40" placeholder="np. Ania" required />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="profileModal">Anuluj</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="profileSubmitBtn">Zapisz</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -22,6 +22,8 @@ import { getDemoWorkouts } from './demoData.js';
 import { parseHevyCsvFile } from './hevyParser.js';
 import {
   buildBackupJson,
+  createProfile,
+  getActiveProfile,
   loadState,
   parseBackupJson,
   parseSyncAiJson,
@@ -31,9 +33,21 @@ import {
 const VALID_TABS = new Set(['pulpit', 'dziennik', 'skille']);
 
 const state = {
-  workouts: [],
-  skills: [],
-  lastSaved: ''
+  profiles: [],
+  activeProfileId: '',
+  lastSaved: '',
+  get workouts() {
+    return getActiveProfile(this).workouts;
+  },
+  set workouts(value) {
+    getActiveProfile(this).workouts = value;
+  },
+  get skills() {
+    return getActiveProfile(this).skills;
+  },
+  set skills(value) {
+    getActiveProfile(this).skills = value;
+  }
 };
 
 const ui = {
@@ -45,6 +59,8 @@ const ui = {
   pendingCsvWorkouts: null,
   pendingConfirm: null,
   editingWorkoutId: null,
+  profileModalMode: 'create',
+  editingProfileId: null,
   hideChartTooltip: null
 };
 
@@ -479,6 +495,16 @@ function renderSkille() {
   const totalPct = total > 0 ? Math.round((done / total) * 100) : 0;
   document.getElementById('skillsTotalBadge').textContent = `${done} / ${total} zaliczone (${totalPct}%)`;
 
+  if (state.skills.length === 0) {
+    document.getElementById('skillsGrid').innerHTML = `
+      <div class="card empty-state skills-empty-card">
+        <h3>Brak kategorii skilli</h3>
+        <p>Ten profil nie ma jeszcze żadnych checkpointów. Dodaj pierwszą kategorię w formularzu poniżej.</p>
+      </div>
+    `;
+    return;
+  }
+
   document.getElementById('skillsGrid').innerHTML = state.skills.map((cat) => {
     const catDone = cat.items.filter((i) => i.completed).length;
     const catTotal = cat.items.length;
@@ -807,22 +833,131 @@ function exportFullBackup() {
 function importFullBackup(jsonText) {
   try {
     const parsed = parseBackupJson(jsonText);
+    if (parsed.format === 'v2') {
+      const totalWorkouts = parsed.profiles.reduce((sum, p) => sum + p.workouts.length, 0);
+      askConfirm(
+        'Wczytać kopię zapasową?',
+        `Plik zawiera ${parsed.profiles.length} profil(e) i łącznie ${totalWorkouts} treningów. Obecne profile i dane zostaną nadpisane.`,
+        () => {
+          state.profiles = parsed.profiles;
+          state.activeProfileId = parsed.activeProfileId;
+          ui.expandedWorkouts.clear();
+          ui.selectedExercise = '';
+          ui.journalCategory = 'ALL';
+          const chrono = sortWorkoutsChronologically(state.workouts);
+          if (chrono.length > 0) ui.expandedWorkouts.add(chrono[chrono.length - 1].id);
+          persistState();
+          renderAll();
+          showToast(`Przywrócono kopię zapasową (${state.profiles.length} profil(e)).`, 'success');
+        }
+      );
+      return;
+    }
+
+    const active = getActiveProfile(state);
     askConfirm(
       'Wczytać kopię zapasową?',
-      `Plik zawiera ${parsed.workouts.length} treningów i ${parsed.skills.length} kategorii skilli. Obecne dane zostaną nadpisane.`,
+      `Plik zawiera ${parsed.workouts.length} treningów i ${parsed.skills.length} kategorii skilli. Dane w profilu „${active.name}” zostaną nadpisane.`,
       () => {
         state.workouts = parsed.workouts;
         state.skills = parsed.skills;
         ui.expandedWorkouts.clear();
         ui.selectedExercise = '';
+        ui.journalCategory = 'ALL';
+        const chrono = sortWorkoutsChronologically(state.workouts);
+        if (chrono.length > 0) ui.expandedWorkouts.add(chrono[chrono.length - 1].id);
         persistState();
         renderAll();
-        showToast(`Przywrócono kopię zapasową (${state.workouts.length} treningów).`, 'success');
+        showToast(`Przywrócono kopię do profilu „${active.name}” (${state.workouts.length} treningów).`, 'success');
       }
     );
   } catch (err) {
     showToast(`Błąd wczytywania kopii: ${err.message}`, 'error');
   }
+}
+
+// Profiles
+function renderProfileMenu() {
+  const active = getActiveProfile(state);
+  const nameEl = document.getElementById('activeProfileName');
+  if (nameEl) nameEl.textContent = active.name;
+
+  const listEl = document.getElementById('profileList');
+  if (!listEl) return;
+
+  const canDelete = state.profiles.length > 1;
+  listEl.innerHTML = state.profiles.map((p) => {
+    const isActive = p.id === active.id;
+    return `
+      <div class="profile-item ${isActive ? 'active' : ''}">
+        <button type="button" class="profile-switch-btn" data-switch-profile="${escapeHtml(p.id)}">
+          <span class="profile-switch-label">${escapeHtml(p.name)}</span>
+          <span class="profile-switch-count num">${p.workouts.length} tr.</span>
+        </button>
+        <div class="profile-item-actions">
+          <button type="button" class="profile-icon-btn" data-rename-profile="${escapeHtml(p.id)}" title="Zmień nazwę" aria-label="Zmień nazwę profilu">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          </button>
+          ${canDelete ? `
+            <button type="button" class="profile-icon-btn danger" data-delete-profile="${escapeHtml(p.id)}" title="Usuń profil" aria-label="Usuń profil">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function closeProfileMenu() {
+  const menu = document.getElementById('profileMenu');
+  if (!menu) return;
+  menu.classList.remove('open');
+  document.getElementById('profileTrigger')?.setAttribute('aria-expanded', 'false');
+}
+
+function switchProfile(profileId) {
+  if (!state.profiles.some((p) => p.id === profileId)) return;
+  state.activeProfileId = profileId;
+  ui.selectedExercise = '';
+  ui.journalCategory = 'ALL';
+  ui.expandedWorkouts.clear();
+
+  const overviewSearch = document.getElementById('overviewSearch');
+  if (overviewSearch) overviewSearch.value = '';
+  const journalSearch = document.getElementById('journalSearch');
+  if (journalSearch) journalSearch.value = '';
+
+  const chrono = sortWorkoutsChronologically(state.workouts);
+  if (chrono.length > 0) {
+    ui.expandedWorkouts.add(chrono[chrono.length - 1].id);
+  }
+
+  closeProfileMenu();
+  persistState();
+  renderAll();
+}
+
+function openProfileModal(mode, profileId = null) {
+  ui.profileModalMode = mode;
+  ui.editingProfileId = profileId;
+  const titleEl = document.getElementById('profileModalTitle');
+  const submitEl = document.getElementById('profileSubmitBtn');
+  const inputEl = document.getElementById('profileNameInput');
+
+  if (mode === 'rename') {
+    const target = state.profiles.find((p) => p.id === profileId);
+    titleEl.textContent = 'Zmień nazwę profilu';
+    submitEl.textContent = 'Zapisz';
+    inputEl.value = target ? target.name : '';
+  } else {
+    titleEl.textContent = 'Nowy profil';
+    submitEl.textContent = 'Utwórz profil';
+    inputEl.value = '';
+  }
+
+  closeProfileMenu();
+  openModal('profileModal');
 }
 
 // Tabs, modals, toasts
@@ -850,6 +985,7 @@ function switchTab(tabName, { updateHash = true } = {}) {
 }
 
 function renderAll() {
+  renderProfileMenu();
   renderPulpit();
   renderDziennik();
   renderSkille();
@@ -907,6 +1043,9 @@ function closeModal(id) {
   }
   if (id === 'editModal') {
     ui.editingWorkoutId = null;
+  }
+  if (id === 'profileModal') {
+    ui.editingProfileId = null;
   }
   const prev = el._prevFocus;
   delete el._prevFocus;
@@ -981,6 +1120,45 @@ function bindEvents() {
 
   comboboxSearch.addEventListener('click', (e) => e.stopPropagation());
 
+  const profileMenu = document.getElementById('profileMenu');
+  document.getElementById('profileTrigger').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = !profileMenu.classList.contains('open');
+    profileMenu.classList.toggle('open', opening);
+    document.getElementById('profileTrigger').setAttribute('aria-expanded', String(opening));
+    if (opening) renderProfileMenu();
+  });
+
+  document.getElementById('btnAddProfile').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openProfileModal('create');
+  });
+
+  document.getElementById('profileForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nameInput = document.getElementById('profileNameInput');
+    const cleanName = (nameInput.value || '').trim();
+    if (!cleanName) return;
+
+    if (ui.profileModalMode === 'rename' && ui.editingProfileId) {
+      const target = state.profiles.find((p) => p.id === ui.editingProfileId);
+      if (target) {
+        target.name = cleanName;
+        persistState();
+        renderProfileMenu();
+        showToast(`Zmieniono nazwę profilu na „${cleanName}”.`, 'success');
+      }
+      closeModal('profileModal');
+      return;
+    }
+
+    const created = createProfile(cleanName);
+    state.profiles.push(created);
+    closeModal('profileModal');
+    switchProfile(created.id);
+    showToast(`Utworzono profil „${created.name}”.`, 'success');
+  });
+
   document.getElementById('btnLoadDemo')?.addEventListener('click', () => {
     state.workouts = getDemoWorkouts();
     const chrono = sortWorkoutsChronologically(state.workouts);
@@ -1008,6 +1186,50 @@ function bindEvents() {
     if (!e.target.closest('#exerciseCombobox')) {
       combobox.classList.remove('open');
       document.getElementById('comboboxTrigger').setAttribute('aria-expanded', 'false');
+    }
+
+    if (!e.target.closest('#profileMenu')) {
+      closeProfileMenu();
+    }
+
+    const switchProf = e.target.closest('[data-switch-profile]');
+    if (switchProf) {
+      switchProfile(switchProf.dataset.switchProfile);
+      return;
+    }
+
+    const renameProf = e.target.closest('[data-rename-profile]');
+    if (renameProf) {
+      openProfileModal('rename', renameProf.dataset.renameProfile);
+      return;
+    }
+
+    const deleteProf = e.target.closest('[data-delete-profile]');
+    if (deleteProf) {
+      const profId = deleteProf.dataset.deleteProfile;
+      if (state.profiles.length <= 1) return;
+      const target = state.profiles.find((p) => p.id === profId);
+      if (!target) return;
+      closeProfileMenu();
+      askConfirm(
+        'Usunąć profil?',
+        `Czy na pewno chcesz usunąć profil „${target.name}” (${target.workouts.length} treningów)? Tej operacji nie można cofnąć.`,
+        () => {
+          state.profiles = state.profiles.filter((p) => p.id !== profId);
+          if (state.activeProfileId === profId) {
+            state.activeProfileId = state.profiles[0].id;
+            ui.selectedExercise = '';
+            ui.journalCategory = 'ALL';
+            ui.expandedWorkouts.clear();
+            const chrono = sortWorkoutsChronologically(state.workouts);
+            if (chrono.length > 0) ui.expandedWorkouts.add(chrono[chrono.length - 1].id);
+          }
+          persistState();
+          renderAll();
+          showToast(`Usunięto profil „${target.name}”.`, 'info');
+        }
+      );
+      return;
     }
 
     const tabBtn = e.target.closest('[data-tab]');
@@ -1335,7 +1557,7 @@ function bindEvents() {
     if (typeof fn === 'function') fn();
   });
 
-  ['csvModal', 'syncAiModal', 'confirmModal', 'editModal'].forEach((id) => {
+  ['csvModal', 'syncAiModal', 'confirmModal', 'editModal', 'profileModal'].forEach((id) => {
     document.getElementById(id).addEventListener('click', (e) => {
       if (e.target.id === id) closeModal(id);
     });
@@ -1343,8 +1565,9 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      ['csvModal', 'syncAiModal', 'confirmModal', 'editModal'].forEach(closeModal);
+      ['csvModal', 'syncAiModal', 'confirmModal', 'editModal', 'profileModal'].forEach(closeModal);
       combobox.classList.remove('open');
+      closeProfileMenu();
     }
   });
 
@@ -1379,8 +1602,8 @@ function bindEvents() {
 
 window.addEventListener('DOMContentLoaded', () => {
   const loaded = loadState();
-  state.workouts = loaded.workouts;
-  state.skills = loaded.skills;
+  state.profiles = loaded.profiles;
+  state.activeProfileId = loaded.activeProfileId;
   state.lastSaved = loaded.lastSaved;
   updateSaveIndicator();
 

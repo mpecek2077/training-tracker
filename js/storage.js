@@ -2,16 +2,82 @@ import { dedupKey, getNowTimeHM, getTodayISO } from './analytics.js';
 import { getDemoSkills, getDemoWorkouts } from './demoData.js';
 
 export const STORAGE_KEY = 'training_tracker_standalone_v1';
+export const DEFAULT_PROFILE_ID = 'profile-default';
+export const DEFAULT_PROFILE_NAME = 'Mój profil';
+
+export function createProfile(name) {
+  const cleanName = String(name || '').trim() || 'Nowy profil';
+  return {
+    id: `profile-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    workouts: [],
+    skills: []
+  };
+}
+
+export function getActiveProfile(state) {
+  const profiles = Array.isArray(state?.profiles) ? state.profiles : [];
+  if (profiles.length === 0) {
+    return { id: DEFAULT_PROFILE_ID, name: DEFAULT_PROFILE_NAME, workouts: [], skills: [] };
+  }
+  return profiles.find((p) => p.id === state.activeProfileId) || profiles[0];
+}
+
+export function normalizeState(parsed) {
+  if (!parsed || typeof parsed !== 'object') return null;
+
+  // v2 multi-profile format
+  if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+    const profiles = parsed.profiles
+      .filter((p) => p && typeof p === 'object')
+      .map((p, idx) => ({
+        id: String(p.id || `profile-${idx + 1}`),
+        name: String(p.name || `Profil ${idx + 1}`).trim() || `Profil ${idx + 1}`,
+        workouts: Array.isArray(p.workouts) ? p.workouts : [],
+        skills: Array.isArray(p.skills) ? p.skills : []
+      }));
+
+    if (profiles.length === 0) return null;
+
+    const hasActive = profiles.some((p) => p.id === parsed.activeProfileId);
+    return {
+      migrated: false,
+      profiles,
+      activeProfileId: hasActive ? parsed.activeProfileId : profiles[0].id,
+      lastSaved: parsed.lastSaved || ''
+    };
+  }
+
+  // Legacy v1 single-profile format
+  if (Array.isArray(parsed.workouts) && Array.isArray(parsed.skills)) {
+    return {
+      migrated: true,
+      profiles: [
+        {
+          id: DEFAULT_PROFILE_ID,
+          name: DEFAULT_PROFILE_NAME,
+          workouts: parsed.workouts,
+          skills: parsed.skills
+        }
+      ],
+      activeProfileId: DEFAULT_PROFILE_ID,
+      lastSaved: parsed.lastSaved || ''
+    };
+  }
+
+  return null;
+}
 
 export function saveState(state) {
   state.lastSaved = getNowTimeHM();
+  const payload = {
+    version: 2,
+    lastSaved: state.lastSaved,
+    activeProfileId: state.activeProfileId,
+    profiles: state.profiles
+  };
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      version: 1,
-      lastSaved: state.lastSaved,
-      workouts: state.workouts,
-      skills: state.skills
-    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     return { ok: true, quotaExceeded: false };
   } catch (err) {
     const quotaExceeded = Boolean(err && (err.name === 'QuotaExceededError' || err.code === 22));
@@ -23,13 +89,17 @@ export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.workouts) && Array.isArray(parsed.skills)) {
-        return {
-          workouts: parsed.workouts,
-          skills: parsed.skills,
-          lastSaved: parsed.lastSaved || ''
+      const normalized = normalizeState(JSON.parse(raw));
+      if (normalized) {
+        const result = {
+          profiles: normalized.profiles,
+          activeProfileId: normalized.activeProfileId,
+          lastSaved: normalized.lastSaved
         };
+        if (normalized.migrated) {
+          saveState(result);
+        }
+        return result;
       }
     }
   } catch (err) {
@@ -37,8 +107,15 @@ export function loadState() {
   }
 
   const seeded = {
-    workouts: getDemoWorkouts(),
-    skills: getDemoSkills(),
+    profiles: [
+      {
+        id: DEFAULT_PROFILE_ID,
+        name: DEFAULT_PROFILE_NAME,
+        workouts: getDemoWorkouts(),
+        skills: getDemoSkills()
+      }
+    ],
+    activeProfileId: DEFAULT_PROFILE_ID,
     lastSaved: ''
   };
   saveState(seeded);
@@ -48,22 +125,48 @@ export function loadState() {
 export function buildBackupJson(state) {
   return JSON.stringify({
     app: 'Training Tracker',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    workouts: state.workouts,
-    skills: state.skills
+    activeProfileId: state.activeProfileId,
+    profiles: state.profiles
   }, null, 2);
 }
 
 export function parseBackupJson(jsonText) {
   const parsed = JSON.parse(jsonText);
-  if (!parsed || !Array.isArray(parsed.workouts) || !Array.isArray(parsed.skills)) {
-    throw new Error('Nieprawidłowy plik kopii zapasowej (brak tablic workouts/skills).');
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Nieprawidłowy plik kopii zapasowej.');
   }
-  return {
-    workouts: parsed.workouts,
-    skills: parsed.skills
-  };
+
+  if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+    const profiles = parsed.profiles.map((p, idx) => {
+      if (!p || !Array.isArray(p.workouts) || !Array.isArray(p.skills)) {
+        throw new Error(`Profil #${idx + 1} w kopii zapasowej jest uszkodzony (brak tablic workouts/skills).`);
+      }
+      return {
+        id: String(p.id || `profile-${idx + 1}`),
+        name: String(p.name || `Profil ${idx + 1}`).trim() || `Profil ${idx + 1}`,
+        workouts: p.workouts,
+        skills: p.skills
+      };
+    });
+    const hasActive = profiles.some((p) => p.id === parsed.activeProfileId);
+    return {
+      format: 'v2',
+      profiles,
+      activeProfileId: hasActive ? parsed.activeProfileId : profiles[0].id
+    };
+  }
+
+  if (Array.isArray(parsed.workouts) && Array.isArray(parsed.skills)) {
+    return {
+      format: 'v1',
+      workouts: parsed.workouts,
+      skills: parsed.skills
+    };
+  }
+
+  throw new Error('Nieprawidłowy plik kopii zapasowej (brak tablic profiles lub workouts/skills).');
 }
 
 export function parseSyncAiJson(rawText, existingWorkouts = []) {
