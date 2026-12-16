@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   buildExercisesIndex,
   calcE1RM,
-  computeActivityHeatmap,
   computeCalendarMonth,
   computeWeeklySummary,
   computeWorkoutPRs,
@@ -296,58 +295,35 @@ describe('computeWorkoutPRs', () => {
   });
 });
 
-describe('computeActivityHeatmap & computeCalendarMonth', () => {
-  it('builds an 8-week heatmap with week summaries, day numbers, future flags, and volume levels', () => {
+describe('computeCalendarMonth', () => {
+  it('aligns Monday-first monthly calendar cells with workout categories and PR flags', () => {
     const ref = new Date('2026-12-16T12:00:00');
     const workouts = [
-      { id: 'w1', date: '2026-12-07', title: 'Light', exercises: [{ name: 'Bench', sets: [{ w: 50, r: 5 }] }] },
-      { id: 'w2', date: '2026-12-14', title: 'Heavy', exercises: [{ name: 'Bench', sets: [{ w: 100, r: 10 }] }] },
-      { id: 'w3', date: '2026-12-16', title: 'BW', exercises: [{ name: 'Plank', sets: [{ w: 0, r: 60 }] }] }
-    ];
-
-    const hm = computeActivityHeatmap(workouts, 8, ref);
-    assert.equal(hm.weeks.length, 8);
-    assert.equal(hm.activeDays, 3);
-    assert.equal(hm.totalWorkouts, 3);
-
-    const lastWeekObj = hm.weeks[7];
-    assert.equal(lastWeekObj.weekLabel, '14 gru');
-    assert.equal(lastWeekObj.weekWorkouts, 2);
-
-    const lastWeek = lastWeekObj.days;
-    assert.equal(lastWeek.length, 7);
-    const mon = lastWeek.find((d) => d.date === '2026-12-14');
-    const wed = lastWeek.find((d) => d.date === '2026-12-16');
-    const thu = lastWeek.find((d) => d.date === '2026-12-17');
-
-    assert.equal(mon?.dayNum, 14);
-    assert.equal(mon?.level, 4);
-    assert.equal(wed?.isToday, true);
-    assert.equal(wed?.dayNum, 16);
-    assert.equal(wed?.level, 2);
-    assert.equal(thu?.isFuture, true);
-    assert.equal(thu?.level, 0);
-  });
-
-  it('aligns Monday-first monthly calendar cells and aggregates same-day workouts', () => {
-    const ref = new Date('2026-12-16T12:00:00');
-    const workouts = [
-      { id: 'a', date: '2026-12-14', title: 'AM', exercises: [{ name: 'Squat', sets: [{ w: 100, r: 5 }] }] },
-      { id: 'b', date: '2026-12-14', title: 'PM', exercises: [{ name: 'Curl', sets: [{ w: 20, r: 10 }] }] }
+      { id: 'base', date: '2026-12-09', title: 'PUSH', exercises: [{ name: 'Bench', sets: [{ w: 80, r: 5 }] }] },
+      { id: 'pr-day', date: '2026-12-11', title: 'PULL', exercises: [{ name: 'Bench', sets: [{ w: 90, r: 5 }] }] },
+      { id: 'a', date: '2026-12-14', title: 'LEGS AM', exercises: [{ name: 'Squat', sets: [{ w: 100, r: 5 }] }] },
+      { id: 'b', date: '2026-12-14', title: 'Full Body PM', exercises: [{ name: 'Curl', sets: [{ w: 20, r: 10 }] }] }
     ];
 
     const cal = computeCalendarMonth(workouts, 2026, 11, ref); // Dec 2026 (starts Tuesday -> Nov 30 is first Monday)
     assert.equal(cal.monthName, 'Grudzień');
     assert.equal(cal.days[0].date, '2026-11-30');
     assert.equal(cal.days[0].inMonth, false);
-    assert.equal(cal.activeDays, 1);
-    assert.equal(cal.totalWorkouts, 2);
+    assert.equal(cal.activeDays, 3);
+    assert.equal(cal.totalWorkouts, 4);
 
+    const dec09 = cal.days.find((d) => d.date === '2026-12-09');
+    const dec11 = cal.days.find((d) => d.date === '2026-12-11');
     const dec14 = cal.days.find((d) => d.date === '2026-12-14');
     const dec16 = cal.days.find((d) => d.date === '2026-12-16');
+
+    assert.equal(dec09?.category, 'PUSH');
+    assert.equal(dec09?.hasPR, false);
+    assert.equal(dec11?.category, 'PULL');
+    assert.equal(dec11?.hasPR, true);
     assert.equal(dec14?.count, 2);
     assert.equal(dec14?.volume, 700);
-    assert.equal(dec14?.level, 4);
+    assert.equal(dec14?.category, 'LEGS');
     assert.equal(dec16?.isToday, true);
   });
 });

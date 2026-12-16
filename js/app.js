@@ -3,7 +3,6 @@ import {
   calcPctDelta,
   calcWorkoutVolume,
   classifyWorkoutCategory,
-  computeActivityHeatmap,
   computeCalendarMonth,
   computeWeeklySummary,
   computeWorkoutPRs,
@@ -19,7 +18,7 @@ import {
   pluralSesja,
   resolveMetric,
   sortWorkoutsChronologically
-} from './analytics.js?v=6';
+} from './analytics.js?v=7';
 import { renderProgressChart } from './chart.js';
 import { getDemoWorkouts } from './demoData.js';
 import { parseHevyCsvFile } from './hevyParser.js';
@@ -31,7 +30,7 @@ import {
   parseBackupJson,
   parseSyncAiJson,
   saveState
-} from './storage.js?v=6';
+} from './storage.js?v=7';
 
 const VALID_TABS = new Set(['pulpit', 'dziennik', 'skille']);
 
@@ -1005,16 +1004,15 @@ function switchTab(tabName, { updateHash = true } = {}) {
   if (target === 'skille') renderSkille();
 }
 
-// Activity sidebar (calendar + heatmap)
-const HEATMAP_DEFAULT_STATUS = 'Kliknij dzień z treningiem, aby otworzyć go w Dzienniku.';
-
+// Sticky calendar sidebar
 function formatActivityDaySummary(day) {
   if (!day) return 'Najedź lub kliknij dzień, aby zobaczyć szczegóły.';
   if (day.count === 0) return `${formatDatePL(day.date)}: brak treningu`;
   const uniqueTitles = [...new Set(day.titles.filter(Boolean))];
   const titleText = uniqueTitles.length > 0 ? uniqueTitles.join(', ') : `${day.count} trening`;
   const volText = day.volume > 0 ? `${fmtNum(day.volume, 0)} kg` : 'BW';
-  return `${formatDatePL(day.date)}: ${titleText} (${volText})`;
+  const prText = day.hasPR ? ' • PR' : '';
+  return `${formatDatePL(day.date)}: ${titleText} (${volText}${prText})`;
 }
 
 function renderCalendarCard() {
@@ -1041,7 +1039,7 @@ function renderCalendarCard() {
       'cal-day',
       d.inMonth ? 'in-month' : 'out-month',
       d.isToday ? 'is-today' : '',
-      d.count > 0 ? `has-workout level-${d.level}` : '',
+      d.count > 0 ? `has-workout cat-${d.category.toLowerCase()}` : '',
       d.date === ui.selectedActivityDate ? 'is-selected' : ''
     ].filter(Boolean).join(' ');
     const summary = formatActivityDaySummary(d);
@@ -1054,7 +1052,7 @@ function renderCalendarCard() {
         data-has-workout="${d.count > 0 ? '1' : '0'}"
         data-summary="${escapeHtml(summary)}"
         title="${escapeHtml(summary)}"
-      >${d.dayNum}</button>
+      >${d.dayNum}${d.hasPR ? '<span class="cal-pr-dot" aria-hidden="true"></span>' : ''}</button>
     `;
   }).join('');
 
@@ -1072,92 +1070,15 @@ function renderCalendarCard() {
     </div>
     <div class="cal-weekdays">${weekdaysHtml}</div>
     <div class="cal-grid">${daysHtml}</div>
+    <div class="cal-legend" aria-hidden="true">
+      <span class="cal-legend-item"><span class="cal-legend-dot dot-push"></span>PUSH</span>
+      <span class="cal-legend-item"><span class="cal-legend-dot dot-pull"></span>PULL</span>
+      <span class="cal-legend-item"><span class="cal-legend-dot dot-legs"></span>LEGS</span>
+      <span class="cal-legend-item"><span class="cal-legend-dot dot-other"></span>Inne</span>
+      <span class="cal-legend-item"><span class="cal-legend-dot dot-pr"></span>PR</span>
+    </div>
     <div class="sidebar-status" id="calendarStatus" data-default-status="${escapeHtml(statusText)}">${escapeHtml(statusText)}</div>
   `;
-}
-
-function renderHeatmapCard() {
-  const el = document.getElementById('heatmapCard');
-  if (!el) return;
-
-  const hm = computeActivityHeatmap(state.workouts, 8);
-  const orderedWeeks = [...hm.weeks].reverse();
-  const dayHeadersHtml = ['', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd', '<span title="Treningi w tygodniu">Σ</span>']
-    .map((lbl) => (lbl.startsWith('<') ? lbl : `<span>${lbl}</span>`))
-    .join('');
-
-  const rowsHtml = orderedWeeks.map((week) => {
-    const cellsHtml = week.days.map((d) => {
-      const classes = [
-        'heatmap-cell',
-        `level-${d.level}`,
-        d.isFuture ? 'is-future' : '',
-        d.isToday ? 'is-today' : '',
-        d.date === ui.selectedActivityDate ? 'is-selected' : ''
-      ].filter(Boolean).join(' ');
-      const summary = d.isFuture ? `${formatDatePL(d.date)}` : formatActivityDaySummary(d);
-
-      return `
-        <button
-          type="button"
-          class="${classes}"
-          data-date="${escapeHtml(d.date)}"
-          data-has-workout="${d.count > 0 ? '1' : '0'}"
-          data-summary="${escapeHtml(summary)}"
-          title="${escapeHtml(summary)}"
-          ${d.isFuture ? 'disabled' : ''}
-        >${d.isFuture ? '' : d.dayNum}</button>
-      `;
-    }).join('');
-
-    return `
-      <div class="heatmap-row">
-        <span class="heatmap-week-lbl tnum">${escapeHtml(week.weekLabel)}</span>
-        ${cellsHtml}
-        <span class="heatmap-week-count num ${week.weekWorkouts > 0 ? 'has-val' : ''}">${week.weekWorkouts > 0 ? week.weekWorkouts : '·'}</span>
-      </div>
-    `;
-  }).join('');
-
-  let activeSummary = HEATMAP_DEFAULT_STATUS;
-  if (ui.selectedActivityDate) {
-    for (const week of hm.weeks) {
-      const hit = week.days.find((d) => d.date === ui.selectedActivityDate && !d.isFuture);
-      if (hit) {
-        activeSummary = formatActivityDaySummary(hit);
-        break;
-      }
-    }
-  }
-
-  el.innerHTML = `
-    <div class="heatmap-head">
-      <h2 class="card-title" style="font-size:14px;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-        <span>Aktywność (${hm.weeks.length} tyg.)</span>
-      </h2>
-      <span class="badge badge-pos">${hm.totalWorkouts} tren. • ${hm.activeDays} dni</span>
-    </div>
-    <div class="heatmap-header-row">${dayHeadersHtml}</div>
-    <div class="heatmap-rows">${rowsHtml}</div>
-    <div class="heatmap-footer">
-      <div class="sidebar-status" id="heatmapStatus">${escapeHtml(activeSummary)}</div>
-      <div class="heatmap-legend" aria-hidden="true">
-        <span>Mniej</span>
-        <span class="heatmap-swatch level-0"></span>
-        <span class="heatmap-swatch level-1"></span>
-        <span class="heatmap-swatch level-2"></span>
-        <span class="heatmap-swatch level-3"></span>
-        <span class="heatmap-swatch level-4"></span>
-        <span>Więcej</span>
-      </div>
-    </div>
-  `;
-}
-
-function renderActivitySidebar() {
-  renderCalendarCard();
-  renderHeatmapCard();
 }
 
 function jumpToWorkoutByDate(isoDate) {
@@ -1166,7 +1087,7 @@ function jumpToWorkoutByDate(isoDate) {
 
   const matching = sortWorkoutsChronologically(state.workouts).filter((w) => w.date === isoDate);
   if (matching.length === 0) {
-    renderActivitySidebar();
+    renderCalendarCard();
     return;
   }
 
@@ -1189,7 +1110,7 @@ function jumpToWorkoutByDate(isoDate) {
   } else {
     renderDziennik();
   }
-  renderActivitySidebar();
+  renderCalendarCard();
 
   const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
     ? CSS.escape(target.id)
@@ -1209,7 +1130,7 @@ function renderAll() {
   renderPulpit();
   renderDziennik();
   renderSkille();
-  renderActivitySidebar();
+  renderCalendarCard();
 }
 
 function openModal(id) {
@@ -1796,20 +1717,13 @@ function bindEvents() {
         return;
       }
 
-      const dayBtn = e.target.closest('[data-date]');
-      if (dayBtn && !dayBtn.classList.contains('is-future') && !dayBtn.disabled) {
+      const dayBtn = e.target.closest('.cal-day[data-date]');
+      if (dayBtn) {
         jumpToWorkoutByDate(dayBtn.dataset.date);
       }
     });
 
     activitySidebar.addEventListener('mouseover', (e) => {
-      const hmCell = e.target.closest('.heatmap-cell[data-summary]');
-      if (hmCell && !hmCell.classList.contains('is-future')) {
-        const statusEl = document.getElementById('heatmapStatus');
-        if (statusEl) statusEl.textContent = hmCell.dataset.summary;
-        return;
-      }
-
       const calCell = e.target.closest('.cal-day[data-summary]');
       if (calCell) {
         const calStatusEl = document.getElementById('calendarStatus');
@@ -1824,20 +1738,6 @@ function bindEvents() {
         if (calStatusEl && calStatusEl.dataset.defaultStatus) {
           calStatusEl.textContent = calStatusEl.dataset.defaultStatus;
         }
-      });
-    }
-
-    const heatmapCard = document.getElementById('heatmapCard');
-    if (heatmapCard) {
-      heatmapCard.addEventListener('mouseleave', () => {
-        const statusEl = document.getElementById('heatmapStatus');
-        if (!statusEl) return;
-        let text = HEATMAP_DEFAULT_STATUS;
-        if (ui.selectedActivityDate) {
-          const selected = heatmapCard.querySelector(`.heatmap-cell[data-date="${ui.selectedActivityDate}"]`);
-          if (selected && selected.dataset.summary) text = selected.dataset.summary;
-        }
-        statusEl.textContent = text;
       });
     }
   }
