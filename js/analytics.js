@@ -1,4 +1,5 @@
 export const MONTHS_PL = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+export const MONTHS_FULL_PL = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
 
 export function escapeHtml(val) {
   return String(val ?? '')
@@ -288,5 +289,240 @@ export function computeWeeklySummary(workouts, referenceDate = new Date()) {
     volDisplay,
     volDelta,
     streak
+  };
+}
+
+// Compute new personal records achieved per workout and exercise in chronological order.
+export function computeWorkoutPRs(workouts) {
+  const sorted = sortWorkoutsChronologically(workouts);
+  const bestByExercise = new Map();
+  const result = new Map();
+
+  for (const w of sorted) {
+    const exercises = w.exercises || [];
+    for (let exIdx = 0; exIdx < exercises.length; exIdx++) {
+      const ex = exercises[exIdx];
+      const key = (ex?.name || '').trim().toLowerCase();
+      if (!key) continue;
+
+      const stats = getExerciseSessionStats(ex);
+      if (stats.maxWeight <= 0 && stats.maxReps <= 0) continue;
+
+      if (!bestByExercise.has(key)) {
+        bestByExercise.set(key, {
+          maxWeight: stats.maxWeight,
+          e1rm: stats.e1rm,
+          maxReps: stats.maxReps
+        });
+        continue;
+      }
+
+      const best = bestByExercise.get(key);
+      const reasons = [];
+
+      if (stats.maxWeight > 0 || best.maxWeight > 0) {
+        if (stats.e1rm > best.e1rm) reasons.push('e1RM');
+        if (stats.maxWeight > best.maxWeight) reasons.push('ciężar');
+        best.e1rm = Math.max(best.e1rm, stats.e1rm);
+        best.maxWeight = Math.max(best.maxWeight, stats.maxWeight);
+        best.maxReps = Math.max(best.maxReps, stats.maxReps);
+      } else {
+        if (stats.maxReps > best.maxReps) reasons.push('powt.');
+        best.maxReps = Math.max(best.maxReps, stats.maxReps);
+      }
+
+      if (reasons.length > 0) {
+        if (!result.has(w.id)) {
+          result.set(w.id, { count: 0, exercises: new Map() });
+        }
+        const entry = result.get(w.id);
+        entry.exercises.set(exIdx, reasons);
+        entry.count++;
+      }
+    }
+  }
+
+  return result;
+}
+
+function groupWorkoutsByDate(workouts) {
+  const sorted = sortWorkoutsChronologically(workouts);
+  const byDate = new Map();
+
+  for (const w of sorted) {
+    const date = (w.date || '').trim();
+    if (!date) continue;
+    if (!byDate.has(date)) {
+      byDate.set(date, { count: 0, volume: 0, titles: [], workoutIds: [] });
+    }
+    const bucket = byDate.get(date);
+    bucket.count++;
+    bucket.volume = Number((bucket.volume + calcWorkoutVolume(w)).toFixed(1));
+    bucket.titles.push(w.title || 'Trening');
+    bucket.workoutIds.push(w.id);
+  }
+
+  return byDate;
+}
+
+function calcIntensityLevel(count, volume, maxVolume) {
+  if (count <= 0) return 0;
+  if (volume <= 0) return count >= 2 ? 3 : 2;
+  if (maxVolume <= 0) return 2;
+  const ratio = volume / maxVolume;
+  if (ratio <= 0.25) return 1;
+  if (ratio <= 0.55) return 2;
+  if (ratio <= 0.8) return 3;
+  return 4;
+}
+
+export function computeActivityHeatmap(workouts, weeks = 16, referenceDate = new Date()) {
+  const today = new Date(referenceDate);
+  today.setHours(0, 0, 0, 0);
+  const todayISO = toLocalISO(today);
+
+  const dow = today.getDay() || 7;
+  const mondayThis = new Date(today);
+  mondayThis.setDate(today.getDate() - dow + 1);
+
+  const startMonday = new Date(mondayThis);
+  startMonday.setDate(mondayThis.getDate() - (weeks - 1) * 7);
+
+  const byDate = groupWorkoutsByDate(workouts);
+  const rawDays = [];
+  let maxVolume = 0;
+  let activeDays = 0;
+  let totalWorkouts = 0;
+
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(startMonday);
+    d.setDate(startMonday.getDate() + i);
+    const iso = toLocalISO(d);
+    const isFuture = iso > todayISO;
+    const agg = byDate.get(iso);
+    const count = agg ? agg.count : 0;
+    const volume = agg ? agg.volume : 0;
+
+    if (!isFuture) {
+      if (volume > maxVolume) maxVolume = volume;
+      if (count > 0) {
+        activeDays++;
+        totalWorkouts += count;
+      }
+    }
+
+    rawDays.push({
+      date: iso,
+      dayOfMonth: d.getDate(),
+      monthIndex: d.getMonth(),
+      count,
+      volume,
+      titles: agg ? agg.titles : [],
+      workoutIds: agg ? agg.workoutIds : [],
+      isToday: iso === todayISO,
+      isFuture
+    });
+  }
+
+  const weekList = [];
+  for (let wIdx = 0; wIdx < weeks; wIdx++) {
+    const slice = rawDays.slice(wIdx * 7, (wIdx + 1) * 7);
+    let monthLabel = '';
+    const firstOfMonthDay = slice.find((item) => item.dayOfMonth === 1);
+    if (firstOfMonthDay) {
+      monthLabel = MONTHS_PL[firstOfMonthDay.monthIndex] || '';
+    }
+
+    weekList.push({
+      monthLabel,
+      days: slice.map((item) => ({
+        date: item.date,
+        count: item.count,
+        volume: item.volume,
+        titles: item.titles,
+        workoutIds: item.workoutIds,
+        isToday: item.isToday,
+        isFuture: item.isFuture,
+        level: item.isFuture ? 0 : calcIntensityLevel(item.count, item.volume, maxVolume)
+      }))
+    });
+  }
+
+  // Label the first column if the next week does not already open a new month.
+  if (weekList.length > 0 && !weekList[0].monthLabel) {
+    const nextHasLabel = weekList.length > 1 && Boolean(weekList[1].monthLabel);
+    if (!nextHasLabel) {
+      weekList[0].monthLabel = MONTHS_PL[rawDays[0].monthIndex] || '';
+    }
+  }
+
+  const lastDay = rawDays[rawDays.length - 1];
+  return {
+    weeks: weekList,
+    activeDays,
+    totalWorkouts,
+    rangeStart: toLocalISO(startMonday),
+    rangeEnd: lastDay ? lastDay.date : todayISO
+  };
+}
+
+export function computeCalendarMonth(workouts, year, monthIndex, referenceDate = new Date()) {
+  const today = new Date(referenceDate);
+  today.setHours(0, 0, 0, 0);
+  const todayISO = toLocalISO(today);
+
+  const firstOfMonth = new Date(year, monthIndex, 1);
+  const lastOfMonth = new Date(year, monthIndex + 1, 0);
+  const startOffset = (firstOfMonth.getDay() || 7) - 1;
+  const gridStart = new Date(year, monthIndex, 1 - startOffset);
+  const totalCells = Math.ceil((startOffset + lastOfMonth.getDate()) / 7) * 7;
+
+  const byDate = groupWorkoutsByDate(workouts);
+  let maxVolume = 0;
+  let activeDays = 0;
+  let totalWorkouts = 0;
+  const raw = [];
+
+  for (let i = 0; i < totalCells; i++) {
+    const d = new Date(gridStart);
+    d.setDate(gridStart.getDate() + i);
+    const iso = toLocalISO(d);
+    const inMonth = d.getFullYear() === year && d.getMonth() === monthIndex;
+    const agg = byDate.get(iso);
+    const count = agg ? agg.count : 0;
+    const volume = agg ? agg.volume : 0;
+
+    if (inMonth) {
+      if (volume > maxVolume) maxVolume = volume;
+      if (count > 0) {
+        activeDays++;
+        totalWorkouts += count;
+      }
+    }
+
+    raw.push({
+      date: iso,
+      dayNum: d.getDate(),
+      inMonth,
+      isToday: iso === todayISO,
+      count,
+      volume,
+      titles: agg ? agg.titles : [],
+      workoutIds: agg ? agg.workoutIds : []
+    });
+  }
+
+  const days = raw.map((item) => ({
+    ...item,
+    level: calcIntensityLevel(item.count, item.volume, maxVolume)
+  }));
+
+  return {
+    year,
+    monthIndex,
+    monthName: MONTHS_FULL_PL[monthIndex] || '',
+    days,
+    activeDays,
+    totalWorkouts
   };
 }

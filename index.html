@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#3b82f6" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
 </head>
 <body>
 
@@ -67,7 +67,8 @@
   </header>
 
   <!-- Main content -->
-  <main class="container">
+  <main class="container app-layout">
+    <div class="main-column">
 
     <!-- Dashboard tab -->
     <section id="tab-pulpit" class="tab-panel active">
@@ -270,6 +271,12 @@
         </form>
       </div>
     </section>
+    </div>
+
+    <aside class="activity-sidebar" id="activitySidebar" aria-label="Kalendarz i aktywność treningowa">
+      <div class="card sidebar-card" id="calendarCard"></div>
+      <div class="card sidebar-card" id="heatmapCard"></div>
+    </aside>
 
   </main>
 
@@ -414,6 +421,6 @@
   <!-- Toasts -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

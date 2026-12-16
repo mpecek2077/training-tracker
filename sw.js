@@ -1,14 +1,14 @@
-const CACHE_NAME = 'training-tracker-v5';
+const CACHE_NAME = 'training-tracker-v6';
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=4',
-  './js/app.js?v=4',
-  './js/analytics.js',
+  './css/styles.css?v=5',
+  './js/app.js?v=5',
+  './js/analytics.js?v=5',
   './js/chart.js',
   './js/demoData.js',
   './js/hevyParser.js',
-  './js/storage.js?v=4',
+  './js/storage.js?v=5',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
