@@ -1,8 +1,8 @@
-const CACHE_NAME = 'training-tracker-v7';
+const CACHE_NAME = 'training-tracker-v8';
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=6',
+  './css/styles.css?v=7',
   './js/app.js?v=6',
   './js/analytics.js?v=6',
   './js/chart.js',

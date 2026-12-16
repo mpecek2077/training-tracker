@@ -1956,33 +1956,48 @@ tr.row-selected {
   opacity: 0.32;
 }
 
+.cal-day.out-month.has-workout {
+  opacity: 0.78;
+}
+
 .cal-day.has-workout.level-1 {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.32);
-  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.36);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #ecfdf5;
 }
 
 .cal-day.has-workout.level-2 {
-  background: rgba(16, 185, 129, 0.36);
-  border-color: rgba(16, 185, 129, 0.52);
-  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.64);
+  border-color: #34d399;
+  color: #ffffff;
 }
 
 .cal-day.has-workout.level-3 {
-  background: rgba(16, 185, 129, 0.62);
-  border-color: rgba(52, 211, 153, 0.78);
-  color: #fff;
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  border-color: #67e8f9;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
 }
 
 .cal-day.has-workout.level-4 {
-  background: #10b981;
-  border-color: #34d399;
-  color: #052e16;
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  border-color: #fde68a;
+  color: #1c1917;
   font-weight: 800;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
 }
 
-.cal-day.is-today {
-  box-shadow: inset 0 0 0 1.5px #60a5fa;
+.cal-day.is-today,
+.cal-day.has-workout.is-today {
+  box-shadow: inset 0 0 0 2px #60a5fa;
+}
+
+.cal-day.has-workout.level-3.is-today {
+  box-shadow: inset 0 0 0 2px #60a5fa, 0 0 10px rgba(16, 185, 129, 0.35);
+}
+
+.cal-day.has-workout.level-4.is-today {
+  box-shadow: inset 0 0 0 2px #60a5fa, 0 0 12px rgba(245, 158, 11, 0.45);
 }
 
 .cal-day.is-selected {
@@ -2046,31 +2061,41 @@ tr.row-selected {
 
 .heatmap-cell.level-1,
 .heatmap-swatch.level-1 {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.32);
-  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.36);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #ecfdf5;
 }
 
 .heatmap-cell.level-2,
 .heatmap-swatch.level-2 {
-  background: rgba(16, 185, 129, 0.36);
-  border-color: rgba(16, 185, 129, 0.52);
-  color: #d1fae5;
-}
-
-.heatmap-cell.level-3,
-.heatmap-swatch.level-3 {
-  background: rgba(16, 185, 129, 0.62);
-  border-color: rgba(52, 211, 153, 0.78);
-  color: #fff;
-}
-
-.heatmap-cell.level-4,
-.heatmap-swatch.level-4 {
-  background: #10b981;
+  background: rgba(16, 185, 129, 0.64);
   border-color: #34d399;
-  color: #052e16;
+  color: #ffffff;
+}
+
+.heatmap-cell.level-3 {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  border-color: #67e8f9;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
+}
+
+.heatmap-swatch.level-3 {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  border-color: #67e8f9;
+}
+
+.heatmap-cell.level-4 {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  border-color: #fde68a;
+  color: #1c1917;
   font-weight: 800;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+}
+
+.heatmap-swatch.level-4 {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  border-color: #fde68a;
 }
 
 .heatmap-cell.is-future {
@@ -2080,7 +2105,15 @@ tr.row-selected {
 }
 
 .heatmap-cell.is-today {
-  box-shadow: inset 0 0 0 1.5px #60a5fa;
+  box-shadow: inset 0 0 0 2px #60a5fa;
+}
+
+.heatmap-cell.level-3.is-today {
+  box-shadow: inset 0 0 0 2px #60a5fa, 0 0 10px rgba(16, 185, 129, 0.35);
+}
+
+.heatmap-cell.level-4.is-today {
+  box-shadow: inset 0 0 0 2px #60a5fa, 0 0 12px rgba(245, 158, 11, 0.45);
 }
 
 .heatmap-cell.is-selected {
