@@ -18,7 +18,7 @@ A lightweight, offline-first web app for logging strength and calisthenics worko
 ## Features
 
 - **Progression tracking:** per-exercise view with Epley e1RM, max weight, session volume, max reps, personal records, and session-by-session history.
-- **Sticky calendar & activity heatmap:** monthly calendar and 16-week activity grid in a sticky sidebar (stacking below on smaller screens) that jump straight to matching workouts in the journal.
+- **Sticky calendar & activity heatmap:** monthly calendar and 8-week activity grid in a sticky sidebar (stacking below on smaller screens) that jump straight to matching workouts in the journal.
 - **Weekly summary:** current week vs. previous week workout count, volume delta, and active weekly streak.
 - **Journal PR badges:** automatic `PR` markers on workouts and exercises whenever a new `e1RM`, weight, or bodyweight rep record is set.
 - **Hevy CSV import:** merge new workouts (with deduplication) or replace the full history from standard Hevy exports.

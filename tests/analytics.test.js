@@ -297,7 +297,7 @@ describe('computeWorkoutPRs', () => {
 });
 
 describe('computeActivityHeatmap & computeCalendarMonth', () => {
-  it('builds a 16-week heatmap with future day flags and relative volume levels', () => {
+  it('builds an 8-week heatmap with week summaries, day numbers, future flags, and volume levels', () => {
     const ref = new Date('2026-12-16T12:00:00');
     const workouts = [
       { id: 'w1', date: '2026-12-07', title: 'Light', exercises: [{ name: 'Bench', sets: [{ w: 50, r: 5 }] }] },
@@ -305,19 +305,25 @@ describe('computeActivityHeatmap & computeCalendarMonth', () => {
       { id: 'w3', date: '2026-12-16', title: 'BW', exercises: [{ name: 'Plank', sets: [{ w: 0, r: 60 }] }] }
     ];
 
-    const hm = computeActivityHeatmap(workouts, 16, ref);
-    assert.equal(hm.weeks.length, 16);
+    const hm = computeActivityHeatmap(workouts, 8, ref);
+    assert.equal(hm.weeks.length, 8);
     assert.equal(hm.activeDays, 3);
     assert.equal(hm.totalWorkouts, 3);
 
-    const lastWeek = hm.weeks[15].days;
+    const lastWeekObj = hm.weeks[7];
+    assert.equal(lastWeekObj.weekLabel, '14 gru');
+    assert.equal(lastWeekObj.weekWorkouts, 2);
+
+    const lastWeek = lastWeekObj.days;
     assert.equal(lastWeek.length, 7);
     const mon = lastWeek.find((d) => d.date === '2026-12-14');
     const wed = lastWeek.find((d) => d.date === '2026-12-16');
     const thu = lastWeek.find((d) => d.date === '2026-12-17');
 
+    assert.equal(mon?.dayNum, 14);
     assert.equal(mon?.level, 4);
     assert.equal(wed?.isToday, true);
+    assert.equal(wed?.dayNum, 16);
     assert.equal(wed?.level, 2);
     assert.equal(thu?.isFuture, true);
     assert.equal(thu?.level, 0);

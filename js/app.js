@@ -19,7 +19,7 @@ import {
   pluralSesja,
   resolveMetric,
   sortWorkoutsChronologically
-} from './analytics.js?v=5';
+} from './analytics.js?v=6';
 import { renderProgressChart } from './chart.js';
 import { getDemoWorkouts } from './demoData.js';
 import { parseHevyCsvFile } from './hevyParser.js';
@@ -31,7 +31,7 @@ import {
   parseBackupJson,
   parseSyncAiJson,
   saveState
-} from './storage.js?v=5';
+} from './storage.js?v=6';
 
 const VALID_TABS = new Set(['pulpit', 'dziennik', 'skille']);
 
@@ -1072,7 +1072,7 @@ function renderCalendarCard() {
     </div>
     <div class="cal-weekdays">${weekdaysHtml}</div>
     <div class="cal-grid">${daysHtml}</div>
-    <div class="sidebar-status" id="calendarStatus">${escapeHtml(statusText)}</div>
+    <div class="sidebar-status" id="calendarStatus" data-default-status="${escapeHtml(statusText)}">${escapeHtml(statusText)}</div>
   `;
 }
 
@@ -1080,16 +1080,13 @@ function renderHeatmapCard() {
   const el = document.getElementById('heatmapCard');
   if (!el) return;
 
-  const hm = computeActivityHeatmap(state.workouts, 16);
-  const monthsHtml = hm.weeks
-    .map((w) => `<span class="heatmap-month-lbl">${escapeHtml(w.monthLabel)}</span>`)
+  const hm = computeActivityHeatmap(state.workouts, 8);
+  const orderedWeeks = [...hm.weeks].reverse();
+  const dayHeadersHtml = ['', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd', '<span title="Treningi w tygodniu">Σ</span>']
+    .map((lbl) => (lbl.startsWith('<') ? lbl : `<span>${lbl}</span>`))
     .join('');
 
-  const weekdaysHtml = ['Pn', '', 'Śr', '', 'Pt', '', '']
-    .map((lbl) => `<span>${lbl}</span>`)
-    .join('');
-
-  const weeksHtml = hm.weeks.map((week) => {
+  const rowsHtml = orderedWeeks.map((week) => {
     const cellsHtml = week.days.map((d) => {
       const classes = [
         'heatmap-cell',
@@ -1109,11 +1106,17 @@ function renderHeatmapCard() {
           data-summary="${escapeHtml(summary)}"
           title="${escapeHtml(summary)}"
           ${d.isFuture ? 'disabled' : ''}
-        ></button>
+        >${d.isFuture ? '' : d.dayNum}</button>
       `;
     }).join('');
 
-    return `<div class="heatmap-week">${cellsHtml}</div>`;
+    return `
+      <div class="heatmap-row">
+        <span class="heatmap-week-lbl tnum">${escapeHtml(week.weekLabel)}</span>
+        ${cellsHtml}
+        <span class="heatmap-week-count num ${week.weekWorkouts > 0 ? 'has-val' : ''}">${week.weekWorkouts > 0 ? week.weekWorkouts : '·'}</span>
+      </div>
+    `;
   }).join('');
 
   let activeSummary = HEATMAP_DEFAULT_STATUS;
@@ -1130,20 +1133,15 @@ function renderHeatmapCard() {
   el.innerHTML = `
     <div class="heatmap-head">
       <h2 class="card-title" style="font-size:14px;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-        <span>Heatmapa treningów</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Aktywność (${hm.weeks.length} tyg.)</span>
       </h2>
-      <span class="badge badge-blue">${hm.activeDays} dni • ${hm.weeks.length} tyg.</span>
+      <span class="badge badge-pos">${hm.totalWorkouts} tren. • ${hm.activeDays} dni</span>
     </div>
-    <div class="heatmap-scroll">
-      <div class="heatmap-months">${monthsHtml}</div>
-      <div class="heatmap-body">
-        <div class="heatmap-weekdays">${weekdaysHtml}</div>
-        <div class="heatmap-grid">${weeksHtml}</div>
-      </div>
-    </div>
+    <div class="heatmap-header-row">${dayHeadersHtml}</div>
+    <div class="heatmap-rows">${rowsHtml}</div>
     <div class="heatmap-footer">
-      <span class="sidebar-status" id="heatmapStatus">${escapeHtml(activeSummary)}</span>
+      <div class="sidebar-status" id="heatmapStatus">${escapeHtml(activeSummary)}</div>
       <div class="heatmap-legend" aria-hidden="true">
         <span>Mniej</span>
         <span class="heatmap-swatch level-0"></span>
@@ -1805,11 +1803,29 @@ function bindEvents() {
     });
 
     activitySidebar.addEventListener('mouseover', (e) => {
-      const cell = e.target.closest('.heatmap-cell[data-summary]');
-      if (!cell || cell.classList.contains('is-future')) return;
-      const statusEl = document.getElementById('heatmapStatus');
-      if (statusEl) statusEl.textContent = cell.dataset.summary;
+      const hmCell = e.target.closest('.heatmap-cell[data-summary]');
+      if (hmCell && !hmCell.classList.contains('is-future')) {
+        const statusEl = document.getElementById('heatmapStatus');
+        if (statusEl) statusEl.textContent = hmCell.dataset.summary;
+        return;
+      }
+
+      const calCell = e.target.closest('.cal-day[data-summary]');
+      if (calCell) {
+        const calStatusEl = document.getElementById('calendarStatus');
+        if (calStatusEl) calStatusEl.textContent = calCell.dataset.summary;
+      }
     });
+
+    const calendarCard = document.getElementById('calendarCard');
+    if (calendarCard) {
+      calendarCard.addEventListener('mouseleave', () => {
+        const calStatusEl = document.getElementById('calendarStatus');
+        if (calStatusEl && calStatusEl.dataset.defaultStatus) {
+          calStatusEl.textContent = calStatusEl.dataset.defaultStatus;
+        }
+      });
+    }
 
     const heatmapCard = document.getElementById('heatmapCard');
     if (heatmapCard) {

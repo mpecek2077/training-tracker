@@ -376,7 +376,7 @@ function calcIntensityLevel(count, volume, maxVolume) {
   return 4;
 }
 
-export function computeActivityHeatmap(workouts, weeks = 16, referenceDate = new Date()) {
+export function computeActivityHeatmap(workouts, weeks = 8, referenceDate = new Date()) {
   const today = new Date(referenceDate);
   today.setHours(0, 0, 0, 0);
   const todayISO = toLocalISO(today);
@@ -435,8 +435,11 @@ export function computeActivityHeatmap(workouts, weeks = 16, referenceDate = new
 
     weekList.push({
       monthLabel,
+      weekLabel: formatDateShort(slice[0].date),
+      weekWorkouts: slice.reduce((sum, item) => sum + (item.isFuture ? 0 : item.count), 0),
       days: slice.map((item) => ({
         date: item.date,
+        dayNum: item.dayOfMonth,
         count: item.count,
         volume: item.volume,
         titles: item.titles,
